@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roulette Balance &amp; Trend Tracker</title>
+  <style>
+    /* =====================================================================
+       MONOCHROME SPREADSHEET DESIGN TOKENS
+       ===================================================================== */
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --bar-fill: #334155;
+      --bar-track: #e2e8f0;
+      --btn-primary-bg: #0f172a;
+      --btn-primary-text: #ffffff;
+      /* Subtle muted indicators only */
+      --ind-red: #991b1b;
+      --ind-black: #1e293b;
+      --ind-green: #065f46;
+      --pos: #065f46;
+      --neg: #991b1b;
+    }
+
+    body.dark {
+      --bg: #0b0f17;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --bar-fill: #cbd5e1;
+      --bar-track: #1f2937;
+      --btn-primary-bg: #f1f5f9;
+      --btn-primary-text: #0f172a;
+      --ind-red: #b91c1c;
+      --ind-black: #64748b;
+      --ind-green: #047857;
+      --pos: #34d399;
+      --neg: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px 12px 48px;
+      font-variant-numeric: tabular-nums;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .sheet {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Header Bar */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .brand span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    button {
+      font: inherit;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 0;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--surface-alt);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-text);
+      border-color: var(--btn-primary-bg);
+    }
+
+    button.primary:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+
+    button.danger {
+      color: var(--neg);
+    }
+
+    /* Inline Toast */
+    .toast {
+      display: none;
+      font-size: 12px;
+      padding: 6px 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    /* Hot Section & Hot Numbers Top Strip */
+    .hot-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .hot-cell {
+      padding: 8px 12px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .hot-cell:last-child {
+      border-right: none;
+    }
+
+    @media (max-width: 640px) {
+      .hot-cell {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .hot-cell:last-child {
+        border-bottom: none;
+      }
+    }
+
+    .hot-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .hot-val {
+      font-size: 13px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text);
+    }
+
+    .hot-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Flat Spreadsheet Section Card */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .panel-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .quick-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .quick-input-wrap input {
+      width: 64px;
+      padding: 4px 6px;
+      font-size: 12px;
+      border-radius: 0;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Spreadsheet 0-36 Entry Grid */
+    .pad-grid {
+      display: grid;
+      grid-template-columns: 44px repeat(12, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (max-width: 640px) {
+      .pad-grid {
+        grid-template-columns: repeat(6, 1fr);
+      }
+      .pad-zero {
+        grid-column: span 6 !important;
+        grid-row: auto !important;
+        height: 34px !important;
+      }
+    }
+
+    .num-btn {
+      height: 36px;
+      border: none;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      position: relative;
+    }
+
+    .num-btn:hover {
+      background: var(--surface-alt);
+    }
+
+    .num-btn.zero {
+      grid-row: span 3;
+      height: auto;
+      border-left: 3px solid var(--ind-green);
+    }
+
+    .num-btn.red {
+      border-bottom: 2px solid var(--ind-red);
+    }
+
+    .num-btn.black {
+      border-bottom: 2px solid var(--ind-black);
+    }
+
+    /* Last 10 Horizontal Cell Strip */
+    .history-strip {
+      display: flex;
+      align-items: stretch;
+      overflow-x: auto;
+      font-size: 12px;
+      background: var(--surface);
+    }
+
+    .history-label {
+      padding: 6px 10px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      border-right: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .h-cell {
+      min-width: 34px;
+      padding: 6px 8px;
+      border-right: 1px solid var(--border);
+      text-align: center;
+      font-weight: 600;
+      flex-shrink: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .h-cell.red { border-bottom: 2px solid var(--ind-red); }
+    .h-cell.black { border-bottom: 2px solid var(--ind-black); }
+    .h-cell.green { border-bottom: 2px solid var(--ind-green); }
+    .h-cell.latest {
+      background: var(--surface-alt);
+      font-weight: 700;
+    }
+
+    .h-empty {
+      padding: 6px 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* Collapsible Spreadsheet Bands */
+    .accordion {
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .acc-header {
+      width: 100%;
+      border: none;
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      text-align: left;
+    }
+
+    .acc-header:hover {
+      background: var(--border);
+    }
+
+    .acc-meta {
+      font-size: 11px;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--muted);
+      margin-left: auto;
+      margin-right: 10px;
+    }
+
+    .acc-chevron {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .accordion.open .acc-chevron {
+      transform: rotate(180deg);
+    }
+
+    .acc-body {
+      display: none;
+      border-top: 1px solid var(--border);
+    }
+
+    .accordion.open .acc-body {
+      display: block;
+    }
+
+    .sub-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+    }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+    }
+
+    .seg button {
+      border: none;
+      border-right: 1px solid var(--border-strong);
+      padding: 3px 9px;
+      font-size: 11px;
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .seg button:last-child {
+      border-right: none;
+    }
+
+    .seg button.active {
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-text);
+      font-weight: 600;
+    }
+
+    /* Spreadsheet Data Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:last-child, td:last-child {
+      border-right: none;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+    }
+
+    th {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.group-row td {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: var(--bg);
+      text-align: left;
+      padding: 5px 10px;
+    }
+
+    /* Monochrome Progress Bar */
+    .bar-cell {
+      min-width: 110px;
+      width: 160px;
+    }
+
+    .bar-track {
+      height: 6px;
+      background: var(--bar-track);
+      position: relative;
+      width: 100%;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--bar-fill);
+    }
+
+    .exp-tick {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      width: 1px;
+      background: var(--text);
+    }
+
+    .status-ahead { color: var(--pos); font-weight: 600; }
+    .status-behind { color: var(--neg); font-weight: 600; }
+    .status-track { color: var(--muted); }
+
+    /* Recent Trends Grid */
+    .trend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+
+    .trend-cell {
+      padding: 10px 12px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .t-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .t-val {
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .t-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .streak-cnt {
+      color: var(--neg);
+      font-weight: 700;
+    }
+
+    /* 0-36 Compact Spreadsheet Grid */
+    .freq-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    }
+
+    .freq-cell {
+      padding: 6px 8px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .freq-cell.red { border-left: 2px solid var(--ind-red); }
+    .freq-cell.black { border-left: 2px solid var(--ind-black); }
+    .freq-cell.green { border-left: 2px solid var(--ind-green); }
+
+    .f-num {
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .f-cnt {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .empty-msg {
+      padding: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      padding-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <h1>Roulette Tracker</h1>
+        <span id="spinCount" class="mono">0 spins</span>
+      </div>
+      <div class="header-actions">
+        <button id="undoBtn" type="button" disabled title="Remove last spin">Undo</button>
+        <button id="sampleBtn" type="button" title="Add 30 random spins">+30 Sample</button>
+        <button id="downloadCsvBtn" type="button" class="primary" title="Download CSV log">Download CSV</button>
+        <button id="downloadJsonBtn" type="button" title="Download JSON log">JSON</button>
+        <button id="clearBtn" type="button" class="danger">Clear</button>
+        <button id="themeBtn" type="button" title="Toggle light/dark mode">Dark</button>
+      </div>
+    </header>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!-- Hot Section & Hot Numbers Summary (Top) -->
+    <section class="hot-strip" id="hotStrip" aria-label="Hot section and hot numbers">
+      <div class="hot-cell">
+        <span class="hot-label">Hot Section</span>
+        <span class="hot-val" id="hotSectionVal">—</span>
+        <span class="hot-sub" id="hotSectionSub">Log spins to calculate</span>
+      </div>
+      <div class="hot-cell">
+        <span class="hot-label">Hot Dozen / Column</span>
+        <span class="hot-val" id="hotDCVal">—</span>
+        <span class="hot-sub" id="hotDCSub">No spins yet</span>
+      </div>
+      <div class="hot-cell">
+        <span class="hot-label">Hot Numbers (Top 5)</span>
+        <span class="hot-val" id="hotNumsVal">—</span>
+        <span class="hot-sub" id="hotNumsSub">Most frequent hits</span>
+      </div>
+    </section>
+
+    <!-- Number Entry Pad & Last 10 Strip -->
+    <section class="panel" aria-label="Number entry grid">
+      <div class="panel-bar">
+        <div class="panel-title">Entry Grid (0–36)</div>
+        <div class="quick-input-wrap">
+          <input type="number" id="quickInput" min="0" max="36" placeholder="0–36" aria-label="Enter number 0 to 36" />
+          <button id="quickAddBtn" type="button">Add</button>
+        </div>
+      </div>
+      <div class="pad-grid" id="padGrid"></div>
+      <div class="history-strip" id="historyStrip">
+        <span class="history-label">Last 10</span>
+        <span class="h-empty">No spins logged yet.</span>
+      </div>
+    </section>
+
+    <!-- Toggle 1: Imbalance Snapshot -->
+    <div class="accordion open" id="accBalance">
+      <button class="acc-header" type="button" aria-expanded="true">
+        <span>Imbalance Snapshot</span>
+        <span class="acc-meta" id="metaBalance">0 spins · Tally vs Forecast</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+      <div class="acc-body">
+        <div id="balanceContent" class="empty-msg">Log spins to compare tally against wheel forecast.</div>
+      </div>
+    </div>
+
+    <!-- Toggle 2: Dozens & Columns Trend -->
+    <div class="accordion" id="accDozensCols">
+      <button class="acc-header" type="button" aria-expanded="false">
+        <span>Dozens &amp; Columns Trend</span>
+        <span class="acc-meta" id="metaDozensCols">3 Dozens · 3 Columns · 6 Lines</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+      <div class="acc-body">
+        <div class="sub-controls">
+          <span>Table dozens, columns, and 6-line pairs</span>
+          <div class="seg" id="dcFilter">
+            <button type="button" data-view="all" class="active">All</button>
+            <button type="button" data-view="dozens">Dozens (3)</button>
+            <button type="button" data-view="cols">Columns (3)</button>
+            <button type="button" data-view="lines">6-Lines (6)</button>
+          </div>
+        </div>
+        <div id="dozensColsContent" class="empty-msg">Log spins to see dozen, column, and 6-line trends.</div>
+      </div>
+    </div>
+
+    <!-- Toggle 2: Rows & Columns Trend -->
+    <div class="accordion" id="accRowsCols">
+      <button class="acc-header" type="button" aria-expanded="false">
+        <span>Rows &amp; Columns Trend</span>
+        <span class="acc-meta">Columns (3) · Rows (12) · 6-Lines (6)</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+      <div class="acc-body">
+        <div class="sub-controls">
+          <span>Filter layout table</span>
+          <div class="seg" id="rcFilter">
+            <button type="button" data-view="all" class="active">All</button>
+            <button type="button" data-view="cols">Columns (3)</button>
+            <button type="button" data-view="rows">Rows (12)</button>
+            <button type="button" data-view="lines">6-Lines (6)</button>
+          </div>
+        </div>
+        <div id="rowsColsContent" class="empty-msg">Log spins to see row, column, and 6-line trends.</div>
+      </div>
+    </div>
+
+    <!-- Toggle 3: Expected Value (EV) -->
+    <div class="accordion" id="accEV">
+      <button class="acc-header" type="button" aria-expanded="false">
+        <span>Expected Value (EV)</span>
+        <span class="acc-meta">European −2.70% edge</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+      <div class="acc-body">
+        <div class="sub-controls">
+          <span>Theo. = theoretical drift · Actual Net = flat-bet scoreboard</span>
+          <div class="seg" id="evUnitSeg">
+            <button type="button" data-unit="1" class="active">1 unit</button>
+            <button type="button" data-unit="5">5 units</button>
+            <button type="button" data-unit="10">10 units</button>
+          </div>
+        </div>
+        <div id="evContent"></div>
+      </div>
+    </div>
+
+    <!-- Toggle 4: Recent Trends & Repeats -->
+    <div class="accordion open" id="accTrends">
+      <button class="acc-header" type="button" aria-expanded="true">
+        <span>Recent Trends &amp; Repeats</span>
+        <span class="acc-meta">Last 4 (newest left) · Streaks</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+      <div class="acc-body">
+        <div id="trendsContent" class="empty-msg">Log at least 2 spins to analyze recent streaks and repeats.</div>
+      </div>
+    </div>
+
+    <!-- Toggle 5: All Numbers (0-36) -->
+    <div class="accordion" id="accNumbers">
+      <button class="acc-header" type="button" aria-expanded="false">
+        <span>All Numbers (0–36)</span>
+        <span class="acc-meta" id="metaNumbers">Forecast: 0.0 each</span>
+        <span class="acc-chevron">▼</span>
+      </button>
+      <div class="acc-body">
+        <div class="sub-controls">
+          <span>Sort order</span>
+          <div class="seg" id="numSort">
+            <button type="button" data-sort="num" class="active">0–36</button>
+            <button type="button" data-sort="cold">Coldest</button>
+            <button type="button" data-sort="hot">Hottest</button>
+          </div>
+        </div>
+        <div id="numbersContent" class="freq-grid"></div>
+      </div>
+    </div>
+
+    <footer>
+      Saved locally in localStorage. Indicator strips: red / black / zero. Every spin is independent (European 0–36).
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'roulette_min_history';
+      const THEME_KEY = 'roulette_min_theme';
+
+      const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+      const VOISINS = new Set([22, 18, 29, 7, 28, 12, 35, 3, 26, 0, 32, 15, 19, 4, 21, 2, 25]); // 17
+      const TIERS = new Set([27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33]);                     // 12
+      const ORPHELINS = new Set([1, 20, 14, 31, 9, 17, 34, 6]);                                 // 8
+
+      let history = [];
+      let dcView = 'all';
+      let rcView = 'all';
+      let evUnit = 1;
+      let numSort = 'num';
+      let clearConfirmArmed = false;
+      let toastTimer = null;
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          history = Array.isArray(parsed)
+            ? parsed.filter(n => Number.isInteger(n) && n >= 0 && n <= 36)
+            : [];
+        } catch {
+          history = [];
+        }
+        try {
+          if (localStorage.getItem(THEME_KEY) === 'dark') {
+            document.body.classList.add('dark');
+            document.getElementById('themeBtn').textContent = 'Light';
+          }
+        } catch {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+        } catch {
+          showToast('Could not save to localStorage.');
+        }
+      }
+
+      function getColor(n) {
+        if (n === 0) return 'green';
+        return REDS.has(n) ? 'red' : 'black';
+      }
+
+      function getWheelSection(n) {
+        if (VOISINS.has(n)) return 'Zero Sec (Voisins)';
+        if (TIERS.has(n)) return 'Tiers';
+        return 'Orphelins';
+      }
+
+      function getColumn(n) {
+        if (n === 0) return 0;
+        const r = n % 3;
+        return r === 1 ? 1 : r === 2 ? 2 : 3;
+      }
+
+      function getRow(n) {
+        return n === 0 ? 0 : Math.ceil(n / 3);
+      }
+
+      function getSixLine(n) {
+        return n === 0 ? 0 : Math.ceil(n / 6);
+      }
+
+      function getDozen(n) {
+        return n === 0 ? 0 : Math.ceil(n / 12);
+      }
+
+      function makeBarRow(label, actual, forecast) {
+        return `
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                ${makeTableRow(label, actual, forecast)}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function renderDozensCols() {
+        const total = history.length;
+        const el = document.getElementById('dozensColsContent');
+        if (!total) {
+          el.className = 'empty-msg';
+          el.textContent = 'Log spins to see dozen, column, and 6-line trends.';
+          return;
+        }
+
+        const count = fn => history.filter(fn).length;
+        const e12 = total * (12 / 37);
+        const eLine = total * (6 / 37);
+
+        const dozensHtml = `
+          <div>
+            <div class="group-title">Dozens (12 numbers each)</div>
+            ${makeBarRow('1st Dozen (1–12)', count(n => getDozen(n) === 1), e12)}
+            ${makeBarRow('2nd Dozen (13–24)', count(n => getDozen(n) === 2), e12)}
+            ${makeBarRow('3rd Dozen (25–36)', count(n => getDozen(n) === 3), e12)}
+          </div>`;
+
+        const colsHtml = `
+          <div>
+            <div class="group-title">Columns (12 numbers each)</div>
+            ${makeBarRow('Col 1 (1,4,7…34)', count(n => getColumn(n) === 1), e12)}
+            ${makeBarRow('Col 2 (2,5,8…35)', count(n => getColumn(n) === 2), e12)}
+            ${makeBarRow('Col 3 (3,6,9…36)', count(n => getColumn(n) === 3), e12)}
+          </div>`;
+
+        let lineRows = '';
+        for (let i = 1; i <= 6; i++) {
+          const a = (i - 1) * 6 + 1;
+          const b = i * 6;
+          lineRows += makeBarRow(`6-Line ${a}–${b}`, count(n => getSixLine(n) === i), eLine);
+        }
+        const linesHtml = `<div><div class="group-title">6-Lines (6 numbers each)</div>${lineRows}</div>`;
+
+        el.className = 'balance-grid';
+        if (dcView === 'dozens') el.innerHTML = dozensHtml;
+        else if (dcView === 'cols') el.innerHTML = colsHtml;
+        else if (dcView === 'lines') el.innerHTML = linesHtml;
+        else el.innerHTML = dozensHtml + colsHtml + linesHtml;
+      }
+
+      function buildPad() {
+        const pad = document.getElementById('padGrid');
+        const zeroBtn = document.createElement('button');
+        zeroBtn.type = 'button';
+        zeroBtn.className = 'num-btn zero pad-zero';
+        zeroBtn.textContent = '0';
+        zeroBtn.addEventListener('click', () => addSpin(0));
+        pad.appendChild(zeroBtn);
+
+        for (const rowStart of [3, 2, 1]) {
+          for (let col = 0; col < 12; col++) {
+            const n = rowStart + col * 3;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `num-btn ${getColor(n)}`;
+            btn.textContent = String(n);
+            btn.addEventListener('click', () => addSpin(n));
+            pad.appendChild(btn);
+          }
+        }
+      }
+
+      function addSpin(n) {
+        if (!Number.isInteger(n) || n < 0 || n > 36) return;
+        history.push(n);
+        clearConfirmArmed = false;
+        document.getElementById('clearBtn').textContent = 'Clear';
+        saveState();
+        render();
+      }
+
+      function statusHtml(actual, forecast) {
+        const diff = actual - forecast;
+        if (Math.abs(diff) < 0.45) return `<span class="status-track">On track</span>`;
+        if (diff > 0) return `<span class="status-ahead">Ahead +${diff.toFixed(1)}</span>`;
+        return `<span class="status-behind">Behind ${diff.toFixed(1)}</span>`;
+      }
+
+      function makeTableRow(label, actual, forecast) {
+        const maxRef = Math.max(forecast * 2, actual, 1);
+        const pct = Math.min(100, (actual / maxRef) * 100);
+        const expPct = Math.min(100, (forecast / maxRef) * 100);
+        return `
+          <tr>
+            <td>${label}</td>
+            <td class="mono">${actual}</td>
+            <td class="mono">${forecast.toFixed(1)}</td>
+            <td class="mono">${statusHtml(actual, forecast)}</td>
+            <td class="bar-cell">
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${pct}%"></div>
+                <div class="exp-tick" style="left:${expPct}%"></div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
+
+      function renderHistory() {
+        const strip = document.getElementById('historyStrip');
+        strip.innerHTML = '<span class="history-label">Last 10</span>';
+        if (!history.length) {
+          const span = document.createElement('span');
+          span.className = 'h-empty';
+          span.textContent = 'No spins logged yet.';
+          strip.appendChild(span);
+          return;
+        }
+        const recent = history.slice(-10).reverse();
+        recent.forEach((n, idx) => {
+          const cell = document.createElement('span');
+          cell.className = `h-cell ${getColor(n)}${idx === 0 ? ' latest' : ''}`;
+          cell.textContent = String(n);
+          strip.appendChild(cell);
+        });
+      }
+
+      function renderBalance() {
+        const total = history.length;
+        document.getElementById('metaBalance').textContent = `${total} spins · Tally vs Forecast`;
+        const el = document.getElementById('balanceContent');
+        if (!total) {
+          el.className = 'empty-msg';
+          el.textContent = 'Log spins to compare tally against wheel forecast.';
+          return;
+        }
+
+        const count = fn => history.filter(fn).length;
+        const e18 = total * (18 / 37);
+        const e12 = total * (12 / 37);
+        const e0 = total * (1 / 37);
+
+        el.className = 'table-wrap';
+        el.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Tally</th>
+                <th>Forecast</th>
+                <th>Status</th>
+                <th>Tally vs Tick</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="group-row"><td colspan="5">Even Chances &amp; Zero</td></tr>
+              ${makeTableRow('Red (18)', count(n => REDS.has(n)), e18)}
+              ${makeTableRow('Black (18)', count(n => n !== 0 && !REDS.has(n)), e18)}
+              ${makeTableRow('Odd (18)', count(n => n !== 0 && n % 2 === 1), e18)}
+              ${makeTableRow('Even (18)', count(n => n !== 0 && n % 2 === 0), e18)}
+              ${makeTableRow('Low 1–18', count(n => n >= 1 && n <= 18), e18)}
+              ${makeTableRow('High 19–36', count(n => n >= 19 && n <= 36), e18)}
+              ${makeTableRow('Zero (0)', count(n => n === 0), e0)}
+              <tr class="group-row"><td colspan="5">Wheel Sections</td></tr>
+              ${makeTableRow('Zero Sec / Voisins (17)', count(n => VOISINS.has(n)), total * (17 / 37))}
+              ${makeTableRow('Tiers (12)', count(n => TIERS.has(n)), e12)}
+              ${makeTableRow('Orphelins (8)', count(n => ORPHELINS.has(n)), total * (8 / 37))}
+              <tr class="group-row"><td colspan="5">Dozens</td></tr>
+              ${makeTableRow('1st Dozen (1–12)', count(n => getDozen(n) === 1), e12)}
+              ${makeTableRow('2nd Dozen (13–24)', count(n => getDozen(n) === 2), e12)}
+              ${makeTableRow('3rd Dozen (25–36)', count(n => getDozen(n) === 3), e12)}
+            </tbody>
+          </table>
+        `;
+      }
+
+      function renderRowsCols() {
+        const total = history.length;
+        const el = document.getElementById('rowsColsContent');
+        if (!total) {
+          el.className = 'empty-msg';
+          el.textContent = 'Log spins to see row, column, and 6-line trends.';
+          return;
+        }
+
+        const count = fn => history.filter(fn).length;
+        const eCol = total * (12 / 37);
+        const eRow = total * (3 / 37);
+        const eLine = total * (6 / 37);
+
+        let body = '';
+        if (rcView === 'all' || rcView === 'cols') {
+          body += `
+            <tr class="group-row"><td colspan="5">Columns (12 numbers each)</td></tr>
+            ${makeTableRow('Col 1 (1,4,7…34)', count(n => getColumn(n) === 1), eCol)}
+            ${makeTableRow('Col 2 (2,5,8…35)', count(n => getColumn(n) === 2), eCol)}
+            ${makeTableRow('Col 3 (3,6,9…36)', count(n => getColumn(n) === 3), eCol)}
+          `;
+        }
+        if (rcView === 'all' || rcView === 'lines') {
+          body += `<tr class="group-row"><td colspan="5">6-Lines (6 numbers each)</td></tr>`;
+          for (let i = 1; i <= 6; i++) {
+            const a = (i - 1) * 6 + 1;
+            const b = i * 6;
+            body += makeTableRow(`6-Line ${a}–${b}`, count(n => getSixLine(n) === i), eLine);
+          }
+        }
+        if (rcView === 'all' || rcView === 'rows') {
+          body += `<tr class="group-row"><td colspan="5">Table Rows / Streets (3 numbers each)</td></tr>`;
+          for (let r = 1; r <= 12; r++) {
+            const a = (r - 1) * 3 + 1;
+            const b = r * 3;
+            body += makeTableRow(`Row ${r} (${a}–${b})`, count(n => getRow(n) === r), eRow);
+          }
+        }
+
+        el.className = 'table-wrap';
+        el.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Group</th>
+                <th>Tally</th>
+                <th>Forecast</th>
+                <th>Status</th>
+                <th>Tally vs Tick</th>
+              </tr>
+            </thead>
+            <tbody>${body}</tbody>
+          </table>
+        `;
+      }
+
+      function renderEV() {
+        const total = history.length;
+        const el = document.getElementById('evContent');
+        const bets = [
+          { name: 'Red', win: n => REDS.has(n), mult: 1, p: 18 / 37 },
+          { name: 'Black', win: n => n !== 0 && !REDS.has(n), mult: 1, p: 18 / 37 },
+          { name: 'Odd', win: n => n !== 0 && n % 2 === 1, mult: 1, p: 18 / 37 },
+          { name: 'Even', win: n => n !== 0 && n % 2 === 0, mult: 1, p: 18 / 37 },
+          { name: 'Low (1–18)', win: n => n >= 1 && n <= 18, mult: 1, p: 18 / 37 },
+          { name: 'High (19–36)', win: n => n >= 19 && n <= 36, mult: 1, p: 18 / 37 },
+          { name: '1st Dozen', win: n => getDozen(n) === 1, mult: 2, p: 12 / 37 },
+          { name: '2nd Dozen', win: n => getDozen(n) === 2, mult: 2, p: 12 / 37 },
+          { name: '3rd Dozen', win: n => getDozen(n) === 3, mult: 2, p: 12 / 37 },
+          { name: 'Col 1', win: n => getColumn(n) === 1, mult: 2, p: 12 / 37 },
+          { name: 'Col 2', win: n => getColumn(n) === 2, mult: 2, p: 12 / 37 },
+          { name: 'Col 3', win: n => getColumn(n) === 3, mult: 2, p: 12 / 37 },
+          { name: 'Zero (35:1)', win: n => n === 0, mult: 35, p: 1 / 37 }
+        ];
+
+        const rows = bets.map(b => {
+          const evPerSpin = (b.p * b.mult - (1 - b.p)) * evUnit;
+          const theoSession = evPerSpin * total;
+          const wins = history.filter(b.win).length;
+          const actualNet = (wins * b.mult - (total - wins)) * evUnit;
+          const cls = actualNet > 0 ? 'status-ahead' : actualNet < 0 ? 'status-behind' : 'status-track';
+          return `
+            <tr>
+              <td>${b.name}</td>
+              <td class="mono">${(b.p * 100).toFixed(2)}%</td>
+              <td class="mono">${evPerSpin.toFixed(3)}</td>
+              <td class="mono">${theoSession.toFixed(2)}</td>
+              <td class="mono ${cls}">${actualNet >= 0 ? '+' : ''}${actualNet.toFixed(2)}</td>
+            </tr>`;
+        }).join('');
+
+        el.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Bet Type</th>
+                  <th>Win Prob</th>
+                  <th>EV / Spin</th>
+                  <th>Theo. (${total})</th>
+                  <th>Actual Net</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function getStreak(arr, mapper) {
+        if (!arr.length) return { label: '—', len: 0 };
+        const last = mapper(arr[arr.length - 1]);
+        let len = 0;
+        for (let i = arr.length - 1; i >= 0; i--) {
+          if (mapper(arr[i]) === last) len++;
+          else break;
+        }
+        return { label: last, len };
+      }
+
+      function renderTrends() {
+        const total = history.length;
+        const el = document.getElementById('trendsContent');
+        if (total < 2) {
+          el.className = 'empty-msg';
+          el.textContent = 'Log at least 2 spins to analyze recent streaks and repeats.';
+          return;
+        }
+
+        const last4 = history.slice(-4).reverse();
+        const oeStreak = getStreak(history, n => (n === 0 ? '0' : n % 2 === 0 ? 'Even' : 'Odd'));
+        const hlStreak = getStreak(history, n => (n === 0 ? '0' : n <= 18 ? 'Low' : 'High'));
+        const rbStreak = getStreak(history, n => (n === 0 ? '0' : REDS.has(n) ? 'Red' : 'Black'));
+        const secStreak = getStreak(history, getWheelSection);
+
+        // Dozen & Column Streaks + Recent Hot Highlight
+        const dozenStreak = getStreak(history, n => (n === 0 ? '0' : `Dozen ${getDozen(n)}`));
+        const colStreak = getStreak(history, n => (n === 0 ? '0' : `Col ${getColumn(n)}`));
+
+        const last4DozensShort = last4.map(n => (n === 0 ? '0' : `D${getDozen(n)}`)).join('/');
+        const last4ColsShort = last4.map(n => (n === 0 ? '0' : `C${getColumn(n)}`)).join('/');
+        const last4OEShort = last4.map(n => (n === 0 ? '0' : n % 2 === 0 ? 'E' : 'O')).join('/');
+        const last4HLShort = last4.map(n => (n === 0 ? '0' : n <= 18 ? 'L' : 'H')).join('/');
+
+        function getHotHighlight(label, getter) {
+          let highlight = '';
+          for (const k of [5, 6, 7, 8, 9, 10]) {
+            if (total >= k) {
+              const slice = history.slice(-k);
+              const counts = { 1: 0, 2: 0, 3: 0 };
+              slice.forEach(n => { if (n !== 0) counts[getter(n)]++; });
+              const best = [1, 2, 3].sort((a, b) => counts[b] - counts[a])[0];
+              if (counts[best] > 4) {
+                highlight = `${label} ${best}: ${counts[best]} of last ${k} spins (HOT)`;
+                break;
+              }
+            }
+          }
+          return highlight;
+        }
+
+        const hotDozen = getHotHighlight('Dozen', getDozen);
+        const hotCol = getHotHighlight('Col', getColumn);
+
+        const formatStreak = (label, len) => {
+          const isHot = len > 4;
+          const badge = isHot ? ' <span class="status-behind">HOT</span>' : '';
+          return `${label} <span class="streak-cnt">(${len})</span>${badge}`;
+        };
+
+        const last4SecShort = last4.map(n => {
+          const s = getWheelSection(n);
+          return s.startsWith('Zero') ? '0S' : s === 'Tiers' ? 'T' : 'Or';
+        }).join('/');
+
+        // Repeatable numbers
+        const freq = {};
+        history.forEach(n => { freq[n] = (freq[n] || 0) + 1; });
+        const repeats = Object.entries(freq)
+          .filter(([, c]) => c > 1)
+          .sort((a, b) => b[1] - a[1]);
+
+        // Back-to-back section repeats
+        let repZero = 0;
+        let repTiers = 0;
+        let repOrph = 0;
+        for (let i = 1; i < history.length; i++) {
+          const s1 = getWheelSection(history[i - 1]);
+          const s2 = getWheelSection(history[i]);
+          if (s1 === s2) {
+            if (s1.startsWith('Zero')) repZero++;
+            else if (s1 === 'Tiers') repTiers++;
+            else repOrph++;
+          }
+        }
+
+        el.className = 'trend-grid';
+        el.innerHTML = `
+          <div class="trend-cell">
+            <div class="t-label">Last ${last4.length} Spins (Newest Left)</div>
+            <div class="t-val">${last4.join(' · ')}</div>
+            <div class="t-sub">${last4OEShort} · ${last4HLShort}</div>
+          </div>
+          <div class="trend-cell">
+            <div class="t-label">Current Even Streaks</div>
+            <div class="t-val">${formatStreak(oeStreak.label, oeStreak.len)} · ${formatStreak(hlStreak.label, hlStreak.len)}</div>
+            <div class="t-sub">${formatStreak(rbStreak.label, rbStreak.len)}</div>
+          </div>
+          <div class="trend-cell">
+            <div class="t-label">Dozen Streaks</div>
+            <div class="t-val">${formatStreak(dozenStreak.label, dozenStreak.len)}</div>
+            <div class="t-sub">${hotDozen || 'No hot dozen (>4)'} · ${last4DozensShort}</div>
+          </div>
+          <div class="trend-cell">
+            <div class="t-label">Column Streaks</div>
+            <div class="t-val">${formatStreak(colStreak.label, colStreak.len)}</div>
+            <div class="t-sub">${hotCol || 'No hot column (>4)'} · ${last4ColsShort}</div>
+          </div>
+          <div class="trend-cell">
+            <div class="t-label">0-Sec / Tiers / Orphelins Streak</div>
+            <div class="t-val">${formatStreak(secStreak.label, secStreak.len)}</div>
+            <div class="t-sub">Repeats: 0S:${repZero} · T:${repTiers} · Or:${repOrph} · ${last4SecShort}</div>
+          </div>
+          <div class="trend-cell">
+            <div class="t-label">Repeated Numbers</div>
+            <div class="t-val">${repeats.length ? repeats.slice(0, 5).map(([n, c]) => `${n}×${c}`).join(', ') : 'None yet'}</div>
+            <div class="t-sub">${repeats.length} unique number(s) hit &gt;1×</div>
+          </div>
+        `;
+      }
+
+      function renderNumbers() {
+        const total = history.length;
+        const forecast = total / 37;
+        document.getElementById('metaNumbers').textContent = `Forecast: ${forecast.toFixed(1)} each`;
+        const counts = Array(37).fill(0);
+        history.forEach(n => { counts[n]++; });
+
+        const items = Array.from({ length: 37 }, (_, n) => ({ n, c: counts[n] }));
+        if (numSort === 'cold') items.sort((a, b) => a.c - b.c || a.n - b.n);
+        else if (numSort === 'hot') items.sort((a, b) => b.c - a.c || a.n - b.n);
+
+        const grid = document.getElementById('numbersContent');
+        grid.innerHTML = items.map(it => {
+          const diff = it.c - forecast;
+          const colorCls = getColor(it.n);
+          return `
+            <div class="freq-cell ${colorCls}">
+              <span class="f-num">${it.n}</span>
+              <span class="f-cnt">${it.c} (${diff >= 0 ? '+' : ''}${diff.toFixed(1)})</span>
+            </div>`;
+        }).join('');
+      }
+
+      function renderHotStrip() {
+        const total = history.length;
+        const secVal = document.getElementById('hotSectionVal');
+        const secSub = document.getElementById('hotSectionSub');
+        const dcVal = document.getElementById('hotDCVal');
+        const dcSub = document.getElementById('hotDCSub');
+        const numsVal = document.getElementById('hotNumsVal');
+        const numsSub = document.getElementById('hotNumsSub');
+
+        if (!total) {
+          secVal.textContent = '—';
+          secSub.textContent = 'Log spins to calculate';
+          dcVal.textContent = '—';
+          dcSub.textContent = 'No spins yet';
+          numsVal.textContent = '—';
+          numsSub.textContent = 'Requires 3+ total hits';
+          return;
+        }
+
+        // Consecutive streak check for Hot Section (4+ in a row)
+        const secStreak = getStreak(history, getWheelSection);
+        if (secStreak.len >= 4) {
+          secVal.textContent = secStreak.label;
+          secSub.textContent = `${secStreak.len} consecutive hits`;
+        } else {
+          secVal.textContent = '—';
+          secSub.textContent = 'Requires 4+ consecutive';
+        }
+
+        // Consecutive streak check for Hot Dozen & Column (4+ in a row)
+        const dStreak = getStreak(history, n => (n === 0 ? '0' : `D${getDozen(n)}`));
+        const cStreak = getStreak(history, n => (n === 0 ? '0' : `Col ${getColumn(n)}`));
+        const dHot = dStreak.label !== '0' && dStreak.len >= 4 ? `${dStreak.label} (${dStreak.len})` : '—';
+        const cHot = cStreak.label !== '0' && cStreak.len >= 4 ? `${cStreak.label} (${cStreak.len})` : '—';
+        dcVal.textContent = `${dHot} · ${cHot}`;
+        dcSub.textContent = (dHot !== '—' || cHot !== '—')
+          ? '4+ consecutive hits'
+          : 'Requires 4+ consecutive';
+
+        // Total frequency check for Hot Numbers (3+ hits in any order)
+        const freq = {};
+        history.forEach(n => { freq[n] = (freq[n] || 0) + 1; });
+        const hotNums = Object.entries(freq)
+          .filter(([, count]) => count >= 3)
+          .sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))
+          .slice(0, 5);
+
+        if (hotNums.length) {
+          numsVal.textContent = hotNums.map(([n, c]) => `${n}×${c}`).join(', ');
+          numsSub.textContent = '3+ hits (any order)';
+        } else {
+          numsVal.textContent = '—';
+          numsSub.textContent = 'Requires 3+ total hits';
+        }
+      }
+
+      function render() {
+        const count = history.length;
+        document.getElementById('spinCount').textContent = `${count} spin${count === 1 ? '' : 's'}`;
+        document.getElementById('undoBtn').disabled = count === 0;
+        renderHotStrip();
+        renderHistory();
+        renderBalance();
+        renderDozensCols();
+        renderRowsCols();
+        renderEV();
+        renderTrends();
+        renderNumbers();
+      }
+
+      function submitQuickInput() {
+        const inp = document.getElementById('quickInput');
+        const val = parseInt(inp.value, 10);
+        if (Number.isInteger(val) && val >= 0 && val <= 36) {
+          addSpin(val);
+          inp.value = '';
+          inp.focus();
+        } else {
+          showToast('Enter a valid number from 0 to 36.');
+        }
+      }
+
+      function triggerDownload(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      document.getElementById('undoBtn').addEventListener('click', () => {
+        if (history.length) {
+          history.pop();
+          saveState();
+          render();
+        }
+      });
+
+      document.getElementById('sampleBtn').addEventListener('click', () => {
+        for (let i = 0; i < 30; i++) {
+          history.push(Math.floor(Math.random() * 37));
+        }
+        saveState();
+        render();
+        showToast('Added 30 random spins.');
+      });
+
+      document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+        if (!history.length) {
+          showToast('No spins to download yet.');
+          return;
+        }
+        const rows = [['Spin #', 'Number', 'Color', 'Odd/Even', 'Low/High', 'Dozen', 'Column', 'Row (Street)', '6-Line', 'Wheel Section']];
+        history.forEach((n, i) => {
+          rows.push([
+            i + 1,
+            n,
+            getColor(n),
+            n === 0 ? 'Zero' : n % 2 === 0 ? 'Even' : 'Odd',
+            n === 0 ? 'Zero' : n <= 18 ? 'Low' : 'High',
+            getDozen(n) || 'Zero',
+            getColumn(n) || 'Zero',
+            getRow(n) || 'Zero',
+            getSixLine(n) || 'Zero',
+            getWheelSection(n)
+          ]);
+        });
+        const csv = rows.map(r => r.join(',')).join('\n');
+        const stamp = new Date().toISOString().slice(0, 10);
+        triggerDownload(`roulette-session-${stamp}.csv`, csv, 'text/csv;charset=utf-8;');
+      });
+
+      document.getElementById('downloadJsonBtn').addEventListener('click', () => {
+        if (!history.length) {
+          showToast('No spins to download yet.');
+          return;
+        }
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          totalSpins: history.length,
+          spins: history
+        };
+        const stamp = new Date().toISOString().slice(0, 10);
+        triggerDownload(`roulette-session-${stamp}.json`, JSON.stringify(payload, null, 2), 'application/json');
+      });
+
+      document.getElementById('clearBtn').addEventListener('click', () => {
+        if (!history.length) return;
+        if (!clearConfirmArmed) {
+          clearConfirmArmed = true;
+          document.getElementById('clearBtn').textContent = 'Confirm Clear';
+          showToast('Click "Confirm Clear" again to erase all saved spins.');
+          return;
+        }
+        history = [];
+        clearConfirmArmed = false;
+        document.getElementById('clearBtn').textContent = 'Clear';
+        saveState();
+        render();
+        showToast('All spins cleared.');
+      });
+
+      document.getElementById('themeBtn').addEventListener('click', () => {
+        const dark = document.body.classList.toggle('dark');
+        try {
+          localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
+        } catch {}
+        document.getElementById('themeBtn').textContent = dark ? 'Light' : 'Dark';
+      });
+
+      document.getElementById('quickAddBtn').addEventListener('click', submitQuickInput);
+      document.getElementById('quickInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') submitQuickInput();
+      });
+
+      document.querySelectorAll('.acc-header').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const acc = btn.parentElement;
+          const isOpen = acc.classList.toggle('open');
+          btn.setAttribute('aria-expanded', String(isOpen));
+        });
+      });
+
+      document.querySelectorAll('#dcFilter button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#dcFilter button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          dcView = btn.dataset.view;
+          renderDozensCols();
+        });
+      });
+
+      document.querySelectorAll('#rcFilter button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#rcFilter button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          rcView = btn.dataset.view;
+          renderRowsCols();
+        });
+      });
+
+      document.querySelectorAll('#evUnitSeg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#evUnitSeg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          evUnit = parseInt(btn.dataset.unit, 10);
+          renderEV();
+        });
+      });
+
+      document.querySelectorAll('#numSort button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#numSort button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          numSort = btn.dataset.sort;
+          renderNumbers();
+        });
+      });
+
+      loadState();
+      buildPad();
+      render();
+    })();
+  </script>
+</body>
+</html>
